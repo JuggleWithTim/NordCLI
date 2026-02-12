@@ -260,6 +260,16 @@ function DecorateView({
   setInput: (value: string) => void;
   onSubmit: (value: string) => void;
 }): React.JSX.Element {
+  if (player.level < 2) {
+    return (
+      <Box flexDirection="column">
+        <Text color="cyan">Decorations (visual only)</Text>
+        <Text color="yellow">🔒 Decorations unlock at level 2.</Text>
+        <Text>Spin the wheel to earn XP, level up, and come back.</Text>
+      </Box>
+    );
+  }
+
   return (
     <Box flexDirection="column">
       <Text color="cyan">Decorations (visual only)</Text>

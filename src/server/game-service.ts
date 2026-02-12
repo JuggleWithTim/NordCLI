@@ -126,6 +126,9 @@ export class GameService {
     y: number
   ): { ok: boolean; message: string; player: PlayerRecord } {
     const player = this.applyIdleHarvest(this.repo.getOrCreate(username));
+    if (player.level < 2) {
+      return { ok: false, message: "Decorations unlock at level 2.", player };
+    }
     const decoration = DECORATIONS.find((d) => d.key === decorationKey);
     if (!decoration) {
       return { ok: false, message: "Unknown decoration.", player };
@@ -185,9 +188,8 @@ export class GameService {
     }
 
     for (const key of RESOURCE_ORDER) {
-      const base = RESOURCE_META[key].perMinute;
-      const producerBonus = player.producers[key];
-      const gained = Math.floor((base + producerBonus) * elapsedMinutes);
+      const gainedPerMinute = player.producers[key];
+      const gained = Math.floor(gainedPerMinute * elapsedMinutes);
       player.inventory[key] += gained;
     }
     player.lastHarvestAt = now;
