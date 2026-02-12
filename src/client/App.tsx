@@ -296,7 +296,7 @@ function WheelView({
         </Text>
       ))}
       <Text>2X slot: {doubleOn ? "✅ active" : "🔒 fill all 6 resources first"}</Text>
-      <Text>Always-empty slot: ⬛ (now at bottom)</Text>
+      <Text>Always-empty slot: ⬛</Text>
       <Text>Controls: 1-6 fill resource slot, S to spin.</Text>
       <Text>{spinning ? "Wheel is spinning..." : "👉 points at the active slot. Filled slot = win."}</Text>
     </Box>
