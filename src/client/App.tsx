@@ -22,6 +22,7 @@ type AppProps = {
 };
 
 const MENU = ["Island", "Wheel", "Decorations", "Producers", "Social", "Help", "Save & Exit"] as const;
+const WHEEL_ROTATION_ORDER = [6, 0, 1, 2, 7, 3, 4, 5] as const;
 
 export function App({ gameService, socialService, defaultUsername }: AppProps): React.JSX.Element {
   const { exit } = useApp();
@@ -108,7 +109,8 @@ export function App({ gameService, socialService, defaultUsername }: AppProps): 
     }
 
     if (username) {
-      const result = gameService.spinWheelAtMarker(username, wheelMarker);
+      const landedSlot = WHEEL_ROTATION_ORDER[wheelMarker];
+      const result = gameService.spinWheelAtMarker(username, landedSlot);
       setFlash(result.outcome.message);
       setRefreshTick((v) => v + 1);
     }
@@ -268,23 +270,23 @@ function WheelView({
   markerIndex: number;
   spinning: boolean;
 }): React.JSX.Element {
-  const slotsFilled = RESOURCE_ORDER.filter((r) => player.wheel.filled[r]).length;
   const doubleOn = allResourceSlotsFilled(player.wheel);
+  const activeSlot = WHEEL_ROTATION_ORDER[markerIndex];
 
   return (
     <Box flexDirection="column">
       <Text color="cyan">Carnival Wheel</Text>
-      <Text>         {renderWheelSlot(player, 6, doubleOn, markerIndex)}       </Text>
+      <Text>         {renderWheelSlot(player, 6, doubleOn, activeSlot)}       </Text>
       <Text>
-        {renderWheelSlot(player, 5, doubleOn, markerIndex)}           {renderWheelSlot(player, 7, doubleOn, markerIndex)}
+        {renderWheelSlot(player, 5, doubleOn, activeSlot)}           {renderWheelSlot(player, 0, doubleOn, activeSlot)}
       </Text>
       <Text>
-        {renderWheelSlot(player, 4, doubleOn, markerIndex)}                 {renderWheelSlot(player, 0, doubleOn, markerIndex)}
+        {renderWheelSlot(player, 4, doubleOn, activeSlot)}                 {renderWheelSlot(player, 1, doubleOn, activeSlot)}
       </Text>
       <Text>
-        {renderWheelSlot(player, 3, doubleOn, markerIndex)}           {renderWheelSlot(player, 1, doubleOn, markerIndex)}
+        {renderWheelSlot(player, 3, doubleOn, activeSlot)}           {renderWheelSlot(player, 2, doubleOn, activeSlot)}
       </Text>
-      <Text>         {renderWheelSlot(player, 2, doubleOn, markerIndex)}       </Text>
+      <Text>         {renderWheelSlot(player, 7, doubleOn, activeSlot)}       </Text>
 
       <Text>Legend:</Text>
       {RESOURCE_ORDER.map((resource, i) => (
@@ -294,7 +296,7 @@ function WheelView({
         </Text>
       ))}
       <Text>2X slot: {doubleOn ? "✅ active" : "🔒 fill all 6 resources first"}</Text>
-      <Text>Always-empty slot: ⬛</Text>
+      <Text>Always-empty slot: ⬛ (now at bottom)</Text>
       <Text>Controls: 1-6 fill resource slot, S to spin.</Text>
       <Text>{spinning ? "Wheel is spinning..." : "👉 points at the active slot. Filled slot = win."}</Text>
     </Box>
