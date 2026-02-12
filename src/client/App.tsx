@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Box, Text, useApp, useInput } from "ink";
 import TextInput from "ink-text-input";
 import {
@@ -34,6 +34,9 @@ export function App({ gameService, socialService, defaultUsername }: AppProps): 
   const [visitInput, setVisitInput] = useState("");
   const [decorateInput, setDecorateInput] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
+  const [wheelMarker, setWheelMarker] = useState(0);
+  const [wheelSpinning, setWheelSpinning] = useState(false);
+  const [wheelTicksRemaining, setWheelTicksRemaining] = useState(0);
 
   const player = useMemo<PlayerRecord | undefined>(() => {
     if (!username) return undefined;
@@ -68,6 +71,9 @@ export function App({ gameService, socialService, defaultUsername }: AppProps): 
     }
 
     if (screen === "wheel" && username) {
+      if (wheelSpinning) {
+        return;
+      }
       const byNumber = Number(input);
       if (byNumber >= 1 && byNumber <= 6) {
         const resource = RESOURCE_ORDER[byNumber - 1];
@@ -76,12 +82,38 @@ export function App({ gameService, socialService, defaultUsername }: AppProps): 
         setRefreshTick((v) => v + 1);
       }
       if (input === "s" || input === "S") {
-        const result = gameService.spinWheel(username);
-        setFlash(result.outcome.message);
-        setRefreshTick((v) => v + 1);
+        const target = Math.floor(Math.random() * 8);
+        const baseTicks = 24 + Math.floor(Math.random() * 16);
+        const delta = (target - wheelMarker + 8) % 8;
+        const totalTicks = baseTicks + ((delta - (baseTicks % 8) + 8) % 8);
+
+        setWheelSpinning(true);
+        setWheelTicksRemaining(totalTicks);
+        setFlash("🎡 Spinning...");
       }
     }
   });
+
+  useEffect(() => {
+    if (!wheelSpinning || screen !== "wheel") {
+      return;
+    }
+
+    if (wheelTicksRemaining > 0) {
+      const timer = setTimeout(() => {
+        setWheelMarker((m) => (m + 1) % 8);
+        setWheelTicksRemaining((n) => n - 1);
+      }, 70);
+      return () => clearTimeout(timer);
+    }
+
+    if (username) {
+      const result = gameService.spinWheelAtMarker(username, wheelMarker);
+      setFlash(result.outcome.message);
+      setRefreshTick((v) => v + 1);
+    }
+    setWheelSpinning(false);
+  }, [wheelSpinning, wheelTicksRemaining, screen, username, gameService, wheelMarker]);
 
   if (needsUsername) {
     return (
@@ -118,7 +150,7 @@ export function App({ gameService, socialService, defaultUsername }: AppProps): 
 
       {screen === "menu" && <MenuView menuIndex={menuIndex} />}
       {screen === "island" && <IslandView player={player} />}
-      {screen === "wheel" && <WheelView player={player} />}
+      {screen === "wheel" && <WheelView player={player} markerIndex={wheelMarker} spinning={wheelSpinning} />}
       {screen === "decorate" && (
         <DecorateView
           player={player}
@@ -199,7 +231,7 @@ export function App({ gameService, socialService, defaultUsername }: AppProps): 
       {screen === "help" && <HelpView />}
 
       <Text>────────────────────────────────────────────────────────</Text>
-      <Text color="gray">↑↓ Move • Enter Select • ESC Back • Island: H harvest • Wheel: 1-6 fill, S spin</Text>
+      <Text color="gray">↑↓ Move • Enter Select • ESC Back • Island: H harvest • Wheel: 1-6 fill, S spin wheel</Text>
     </Box>
   );
 }
@@ -227,14 +259,34 @@ function IslandView({ player }: { player: PlayerRecord }): React.JSX.Element {
   );
 }
 
-function WheelView({ player }: { player: PlayerRecord }): React.JSX.Element {
+function WheelView({
+  player,
+  markerIndex,
+  spinning
+}: {
+  player: PlayerRecord;
+  markerIndex: number;
+  spinning: boolean;
+}): React.JSX.Element {
   const slotsFilled = RESOURCE_ORDER.filter((r) => player.wheel.filled[r]).length;
   const doubleOn = allResourceSlotsFilled(player.wheel);
-  const totalEntries = slotsFilled + (doubleOn ? 1 : 0) + 1;
 
   return (
     <Box flexDirection="column">
-      <Text color="cyan">Carnival Wheel (8-slot rules)</Text>
+      <Text color="cyan">Carnival Wheel</Text>
+      <Text>         {renderWheelSlot(player, 6, doubleOn, markerIndex)}       </Text>
+      <Text>
+        {renderWheelSlot(player, 5, doubleOn, markerIndex)}           {renderWheelSlot(player, 7, doubleOn, markerIndex)}
+      </Text>
+      <Text>
+        {renderWheelSlot(player, 4, doubleOn, markerIndex)}                 {renderWheelSlot(player, 0, doubleOn, markerIndex)}
+      </Text>
+      <Text>
+        {renderWheelSlot(player, 3, doubleOn, markerIndex)}           {renderWheelSlot(player, 1, doubleOn, markerIndex)}
+      </Text>
+      <Text>         {renderWheelSlot(player, 2, doubleOn, markerIndex)}       </Text>
+
+      <Text>Legend:</Text>
       {RESOURCE_ORDER.map((resource, i) => (
         <Text key={resource}>
           {i + 1}. {RESOURCE_META[resource].emoji} {resource.padEnd(7)} — need {RESOURCE_META[resource].required}, status:{" "}
@@ -243,10 +295,27 @@ function WheelView({ player }: { player: PlayerRecord }): React.JSX.Element {
       ))}
       <Text>2X slot: {doubleOn ? "✅ active" : "🔒 fill all 6 resources first"}</Text>
       <Text>Always-empty slot: ⬛</Text>
-      <Text>Current spin entries: {totalEntries} (more filled = better odds)</Text>
       <Text>Controls: 1-6 fill resource slot, S to spin.</Text>
+      <Text>{spinning ? "Wheel is spinning..." : "👉 points at the active slot. Filled slot = win."}</Text>
     </Box>
   );
+}
+
+function renderWheelSlot(
+  player: PlayerRecord,
+  slotIndex: number,
+  doubleOn: boolean,
+  markerIndex: number
+): string {
+  const prefix = markerIndex === slotIndex ? "👉" : "  ";
+  if (slotIndex >= 0 && slotIndex <= 5) {
+    const resource = RESOURCE_ORDER[slotIndex];
+    return `${prefix}${RESOURCE_META[resource].emoji}${player.wheel.filled[resource] ? "✅" : "⬜"}`;
+  }
+  if (slotIndex === 6) {
+    return `${prefix}2X${doubleOn ? "✅" : "⬜"}`;
+  }
+  return `${prefix}⬛`;
 }
 
 function DecorateView({

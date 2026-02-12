@@ -63,20 +63,19 @@ export class GameService {
   }
 
   public spinWheel(username: string): { player: PlayerRecord; outcome: SpinOutcome } {
+    return this.spinWheelAtMarker(username);
+  }
+
+  public spinWheelAtMarker(username: string, markerIndex?: number): { player: PlayerRecord; outcome: SpinOutcome } {
     const player = this.applyIdleHarvest(this.repo.getOrCreate(username));
-    const filledResources = RESOURCE_ORDER.filter((key) => player.wheel.filled[key]);
     const doubleEnabled = allResourceSlotsFilled(player.wheel);
 
-    const wheelEntries: Array<{ type: "resource" | "double" | "empty"; resource?: ResourceKey }> = [];
-    for (const key of filledResources) {
-      wheelEntries.push({ type: "resource", resource: key });
-    }
-    if (doubleEnabled) {
-      wheelEntries.push({ type: "double" });
-    }
-    wheelEntries.push({ type: "empty" });
+    const resolvedMarker =
+      Number.isInteger(markerIndex) && markerIndex! >= 0 && markerIndex! <= 7
+        ? markerIndex!
+        : Math.floor(Math.random() * 8);
 
-    const result = wheelEntries[Math.floor(Math.random() * wheelEntries.length)] ?? { type: "empty" as const };
+    const result = this.resolveMarkerOutcome(player, resolvedMarker, doubleEnabled);
 
     let xpGained = 0;
     let message = "The wheel stopped on empty. No XP this time.";
@@ -117,6 +116,24 @@ export class GameService {
             : message
       }
     };
+  }
+
+  private resolveMarkerOutcome(
+    player: PlayerRecord,
+    markerIndex: number,
+    doubleEnabled: boolean
+  ): { type: "resource" | "double" | "empty"; resource?: ResourceKey } {
+    if (markerIndex >= 0 && markerIndex <= 5) {
+      const resource = RESOURCE_ORDER[markerIndex];
+      if (player.wheel.filled[resource]) {
+        return { type: "resource", resource };
+      }
+      return { type: "empty" };
+    }
+    if (markerIndex === 6) {
+      return doubleEnabled ? { type: "double" } : { type: "empty" };
+    }
+    return { type: "empty" };
   }
 
   public placeDecoration(
